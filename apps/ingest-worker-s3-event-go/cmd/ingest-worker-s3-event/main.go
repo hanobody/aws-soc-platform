@@ -127,6 +127,7 @@ func main() {
 	}
 	go consumer.heartbeatLoop(ctx)
 	go consumer.notifierLoop(ctx)
+	go ec2Ranges.runRefresher(ctx)
 
 	cfg := consumer.getRuntimeConfig()
 	_ = consumer.updateWorkerStatus(context.Background(), "starting", fmt.Sprintf("enabled=%t queue=%s region=%s ai_summary=%t", cfg.Enabled, cfg.QueueURL, region, consumer.ai.enabled()))

@@ -44,8 +44,7 @@
 | high | `network.route_change` / `network.edge_change` | 路由表、IGW/NAT/Peering/TGW/VPN 变更 | 人 + 机器 |
 | high | `sso.permission_change` / `org.policy_change` | SSO 权限集、账户分配、SCP 变更 | 人 + 机器 |
 | high | `machine.iam_write` | 未登记的角色修改 IAM（泄露后的持久化手段） | 机器 |
-| high | `signal.instance_cred_outside` | 实例角色凭证从非可信 IP 使用 | 机器（需配置可信 IP） |
-| high | `signal.ak_untrusted_ip` | 长期 AK 从非可信 IP 使用 | iam_user（需配置可信 IP） |
+| critical | `signal.instance_cred_outside` | 实例角色凭证从 AWS EC2 地址段之外调用（按官方 ip-ranges.json 判断，同实例同 IP 6 小时一次） | 机器 |
 | high | `signal.attack_tool_ua` | Kali / Pacu 等渗透工具 UA | 所有非服务身份 |
 | medium | `signal.access_denied_burst` | 同一身份 10 分钟内大量 AccessDenied（默认 15 次） | 非自动化 |
 
@@ -98,7 +97,7 @@ ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value;
 2. **身份名单**（Web「设置 → 检测配置」）：
    - 自动化角色白名单 `soc.automationPatterns`：CI/Terraform 等正常自动化，命中后大部分检测不再报（关闭审计、创建 AK 仍会报）。
    - 员工角色名单 `soc.humanRolePatterns`：会话名是邮箱的角色（Keycloak SAML 登录的 `AdminSAML/alice@example.com`）已自动识别为员工；会话名不是邮箱的员工角色在这里补充。
-   - 可信 IP `soc.trustedCidrs`：公司出口、NAT EIP。配置后启用「AK / 实例凭证从外部 IP 使用」等信号，员工从非可信 IP 做高危操作会升一级。
+   - 可信 IP `soc.trustedCidrs`：公司出口、NAT EIP。在列表内的 IP 不参与「陌生 IP」类判断；员工从非可信 IP 做高危操作会升一级。
 3. **自定义规则**（「规则中心 → 自定义规则」）：补充内置没覆盖的场景，按 事件源 + 事件名 精确匹配，可限定账号、区域、资源 / 操作人 / IP 通配，可指定单独的通知渠道。事件名候选来自「规则字典」。
 
 风险等级决定通知方式：high / critical 实时推送（约 20 秒合并一次），medium / low 进每小时汇总。所有告警都在「告警事件」里可查；员工、Root、IAM 用户的每一次写操作都在「操作审计」里可查。

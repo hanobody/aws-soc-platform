@@ -722,6 +722,8 @@ func detectLoginRisks(in *detectInput) []Detection {
 
 var suspiciousUA = []string{"kali", "parrot", "pentoo", "pacu", "cloudgoat", "stratus-red-team", "weirdaal", "nimbostratus"}
 
+var instanceCredOnce = newOnceTracker()
+
 func detectSignals(in *detectInput, burst *deniedTracker) []Detection {
 	rec := in.rec
 	actor := in.actor
@@ -739,13 +741,14 @@ func detectSignals(in *detectInput, burst *deniedTracker) []Detection {
 	}
 
 	cfg := in.cfg
-	if cfg.trustedConfigured() && !cfg.ipTrusted(rec.SourceIPAddress) {
-		switch {
-		case isInstanceSession(actor):
-			out = append(out, Detection{Key: "signal.instance_cred_outside", Title: "实例角色凭证在实例之外使用", Severity: "high",
-				Detail: "来源 IP 不在可信列表；若实例有公网 IP 直连 AWS API，请把该 IP 加入 soc.trustedCidrs"})
-		case actor.Class == ActorIAMUser:
-			out = append(out, Detection{Key: "signal.ak_untrusted_ip", Title: "长期 AK 从非可信 IP 使用", Severity: "high"})
+	// 实例角色凭证：只有来源 IP 落在 AWS EC2 地址段之外才算被带出（实例公网 IP / NAT EIP 都在 EC2 段内）。
+	// 长期 AK 的陌生 IP 由 baseline.go 的 signal.iam_user_new_ip 负责（每个新 IP 只报一次）。
+	if isInstanceSession(actor) && !cfg.ipTrusted(rec.SourceIPAddress) {
+		ip := net.ParseIP(strings.TrimSpace(rec.SourceIPAddress))
+		if ip != nil && ec2Ranges.ready() && !ec2Ranges.contains(ip) &&
+			instanceCredOnce.first(actor.ARN+"|"+ip.String(), time.Now(), 6*time.Hour) {
+			out = append(out, Detection{Key: "signal.instance_cred_outside", Title: "实例角色凭证在 AWS 之外使用", Severity: "critical",
+				Detail: fmt.Sprintf("实例 %s 的角色凭证从非 AWS 地址 %s 调用（不在 AWS EC2 公网地址段内）", actor.Principal, ip)})
 		}
 	}
 

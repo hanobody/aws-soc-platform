@@ -116,7 +116,7 @@ func TestCreateAccessKeyFromUntrustedIP(t *testing.T) {
 	if actor.Class != ActorIAMUser {
 		t.Fatalf("expected iam_user, got %s", actor.Class)
 	}
-	for _, key := range []string{"iam.create_access_key", "signal.ak_untrusted_ip", "signal.attack_tool_ua"} {
+	for _, key := range []string{"iam.create_access_key", "signal.attack_tool_ua"} {
 		if _, ok := hasKey(ds, key); !ok {
 			t.Fatalf("missing %s in %+v", key, ds)
 		}
@@ -143,6 +143,9 @@ func TestRootAndMachineIAM(t *testing.T) {
 	}
 	leaked := `{"eventID":"1","eventTime":"2026-12-11T00:00:00Z","eventSource":"iam.amazonaws.com","eventName":"AttachRolePolicy","sourceIPAddress":"198.51.100.7","userIdentity":{"type":"AssumedRole","arn":"arn:aws:sts::111111111111:assumed-role/app-backend/i-0123456789abcdef0","sessionContext":{"sessionIssuer":{"arn":"arn:aws:iam::111111111111:role/app-backend"}}},
 	"requestParameters":{"roleName":"app-backend","policyArn":"arn:aws:iam::aws:policy/AdministratorAccess"}}`
+	ec2Ranges.set(parseCIDRs([]string{"52.221.0.0/16"}))
+	defer ec2Ranges.set(nil)
+	instanceCredOnce = newOnceTracker()
 	_, ds := run(t, leaked)
 	for _, key := range []string{"machine.iam_write", "iam.admin_grant", "signal.instance_cred_outside"} {
 		if _, ok := hasKey(ds, key); !ok {
@@ -386,5 +389,41 @@ func TestComputeAbuse(t *testing.T) {
 	}
 	if large, _ := launchProfile(`"instanceType":"m5.4xlarge"`); large != "" {
 		t.Fatalf("m5.4xlarge is not large: %s", large)
+	}
+}
+
+func TestInstanceCredOutsideAWS(t *testing.T) {
+	ec2Ranges.set(parseCIDRs([]string{"52.221.0.0/16", "13.250.0.0/15"}))
+	defer ec2Ranges.set(nil)
+	instanceCredOnce = newOnceTracker()
+	mk := func(ip string) string {
+		return `{"eventID":"1","eventTime":"2026-12-11T00:00:00Z","eventSource":"ssm.amazonaws.com","eventName":"UpdateInstanceInformation","sourceIPAddress":"` + ip + `",
+	"userIdentity":{"type":"AssumedRole","arn":"arn:aws:sts::111111111111:assumed-role/AWSEC2SSM/i-01b9302f3989bf4f0","sessionContext":{"sessionIssuer":{"arn":"arn:aws:iam::111111111111:role/AWSEC2SSM"}}}}`
+	}
+	// 实例公网 IP 在 EC2 段内：不报
+	if _, ds := run(t, mk("52.221.155.206")); func() bool { _, ok := hasKey(ds, "signal.instance_cred_outside"); return ok }() {
+		t.Fatalf("instance inside AWS should not alert: %+v", ds)
+	}
+	// AWS 之外：critical，且同一实例同一 IP 只报一次
+	_, ds := run(t, mk("192.0.2.9"))
+	d, ok := hasKey(ds, "signal.instance_cred_outside")
+	if !ok || d.Severity != "critical" {
+		t.Fatalf("expected critical outside-AWS alert, got %+v", ds)
+	}
+	if _, ds := run(t, mk("192.0.2.9")); func() bool { _, ok := hasKey(ds, "signal.instance_cred_outside"); return ok }() {
+		t.Fatalf("repeat should be suppressed: %+v", ds)
+	}
+	// 地址段没加载：不报
+	ec2Ranges.set(nil)
+	instanceCredOnce = newOnceTracker()
+	if _, ds := run(t, mk("192.0.2.9")); func() bool { _, ok := hasKey(ds, "signal.instance_cred_outside"); return ok }() {
+		t.Fatalf("no ranges loaded should not alert: %+v", ds)
+	}
+}
+
+func TestParseEC2Ranges(t *testing.T) {
+	nets, err := parseEC2Ranges([]byte(`{"prefixes":[{"ip_prefix":"3.0.0.0/15","service":"EC2"},{"ip_prefix":"1.2.3.0/24","service":"S3"}],"ipv6_prefixes":[{"ipv6_prefix":"2406:da18::/32","service":"EC2"}]}`))
+	if err != nil || len(nets) != 2 {
+		t.Fatalf("expected 2 EC2 prefixes, got %d %v", len(nets), err)
 	}
 }
