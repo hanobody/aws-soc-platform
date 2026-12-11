@@ -1,0 +1,15 @@
+node_modules/
+.env
+.env.local
+.DS_Store
+*.log
+apps/web/dist/
+**/__pycache__/
+*.pyc
+
+# Go build output
+apps/ingest-worker-s3-event-go/ingest-worker-s3-event
+
+# 私有部署配置（真实账号、镜像仓库、队列地址等）
+local/
+*.kubeconfig

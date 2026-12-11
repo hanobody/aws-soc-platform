@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aws-soc-config
+  namespace: soc
+data:
+  NODE_ENV: "production"
+  PORT: "4000"
+  CORS_ORIGIN: "http://localhost:3000"
+  AWS_REGION: "ap-southeast-1"
+  S3_OBJECT_CREATED_QUEUE_URL: "https://sqs.ap-southeast-1.amazonaws.com/123456789012/cloudtrail-object-created-queue"
+  INGEST_S3_EVENT_WORKER_NAME: "ingest-worker-s3-event"
+  S3_EVENT_SQS_MAX_MESSAGES: "10"
+  S3_EVENT_SQS_WAIT_SECONDS: "20"
+  S3_EVENT_SQS_VISIBILITY_TIMEOUT: "300"
+  # --- 检测配置（app_settings 中的同名 soc.* 键会与这里合并） ---
+  # 可信出口 IP，逗号分隔（公司出口、各 NAT EIP）。为空时不启用「非可信 IP」类信号。
+  SOC_TRUSTED_CIDRS: ""
+  # 额外的自动化角色/用户 ARN 通配，逗号分隔，例如 "*:role/terraform-*,*:role/github-actions-*"
+  SOC_AUTOMATION_PATTERNS: ""
+  # 早于该时长的事件只进汇总，不实时推送（回放积压时防刷屏）
+  SOC_MAX_NOTIFY_AGE_HOURS: "6"
+  # medium/low 告警汇总发送间隔（分钟）
+  SOC_DIGEST_MINUTES: "60"
+  # 可选：AI 摘要（OpenAI 兼容接口，如 Cloudflare AI Gateway /compat/chat/completions）。留空即关闭。
+  AI_SUMMARY_URL: ""
+  AI_SUMMARY_MODEL: ""
