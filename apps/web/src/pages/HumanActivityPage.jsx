@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import axios from "axios";
 import { Button, Card, Checkbox, DatePicker, Descriptions, Drawer, Form, Input, Select, Space, Table, Tag, Typography } from "antd";
+import { CellText } from "../components/CellText";
 import { ACTOR_CLASS_LABELS, severityColor } from "./DashboardPage";
 
 const API_URL = import.meta.env.VITE_API_URL || "/api";
@@ -95,7 +96,9 @@ export function HumanActivityPage() {
         size="small"
         loading={loading}
         dataSource={rows}
-        scroll={{ x: 1300 }}
+        tableLayout="fixed"
+        sticky
+        scroll={{ x: 1650 }}
         pagination={{
           current: page.current,
           pageSize: page.pageSize,
@@ -111,21 +114,21 @@ export function HumanActivityPage() {
             dataIndex: "actor_principal",
             width: 240,
             render: (v, r) => (
-              <Space direction="vertical" size={0}>
-                <Typography.Text>{v || "-"}</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{ACTOR_CLASS_LABELS[r.actor_class] || r.actor_class}{r.actor_role ? ` · ${r.actor_role}` : ""}</Typography.Text>
-              </Space>
+              <>
+                <CellText>{v || "-"}</CellText>
+                <CellText secondary>{`${ACTOR_CLASS_LABELS[r.actor_class] || r.actor_class}${r.actor_role ? ` · ${r.actor_role}` : ""}`}</CellText>
+              </>
             )
           },
           {
             title: "账号 / 区域",
             key: "account",
-            width: 200,
+            width: 230,
             render: (_, r) => (
-              <Space direction="vertical" size={0}>
-                <Typography.Text>{r.account_name || r.account_id}</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.account_id} · {r.region_code || "-"}</Typography.Text>
-              </Space>
+              <>
+                <CellText>{r.account_name || r.account_id}</CellText>
+                <CellText secondary>{`${r.account_id} · ${r.region_code || "-"}`}</CellText>
+              </>
             )
           },
           {
@@ -133,14 +136,14 @@ export function HumanActivityPage() {
             dataIndex: "event_name",
             width: 260,
             render: (v, r) => (
-              <Space direction="vertical" size={0}>
+              <>
                 <a onClick={() => openDetail(r.id)}>{v}</a>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.event_source}</Typography.Text>
-              </Space>
+                <CellText secondary>{r.event_source}</CellText>
+              </>
             )
           },
-          { title: "资源", dataIndex: "resource_id", width: 200, render: (v, r) => v ? <Typography.Text style={{ fontSize: 12 }}>{r.resource_type ? `${r.resource_type}: ` : ""}{v}</Typography.Text> : "-" },
-          { title: "来源 IP", dataIndex: "source_ip", width: 140 },
+          { title: "资源", dataIndex: "resource_id", width: 200, render: (v, r) => v ? <CellText>{`${r.resource_type ? `${r.resource_type}: ` : ""}${v}`}</CellText> : "-" },
+          { title: "来源 IP", dataIndex: "source_ip", width: 190, render: (v) => <CellText>{v || "-"}</CellText> },
           { title: "结果", dataIndex: "error_code", width: 120, render: (v) => (v ? <Tag color="orange">{v}</Tag> : <Tag color="green">成功</Tag>) },
           {
             title: "风险",

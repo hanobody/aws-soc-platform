@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
-import { Button, Card, DatePicker, Form, Input, Select, Space, Table, Tag, Tooltip, Typography } from "antd";
+import { Button, Card, DatePicker, Form, Input, Select, Space, Table, Tag, Tooltip } from "antd";
+import { CellText } from "../components/CellText";
 import { ACTOR_CLASS_LABELS, severityColor } from "./DashboardPage";
 
 const API_URL = import.meta.env.VITE_API_URL || "/api";
@@ -106,7 +107,9 @@ export function AlertEventsPage() {
         size="small"
         loading={loading}
         dataSource={rows}
-        scroll={{ x: 1400 }}
+        tableLayout="fixed"
+        sticky
+        scroll={{ x: 1630 }}
         pagination={{
           current: page.current,
           pageSize: page.pageSize,
@@ -123,18 +126,16 @@ export function AlertEventsPage() {
             dataIndex: "matched_rule_name",
             width: 300,
             render: (v, r) => (
-              <Space direction="vertical" size={2}>
+              <>
                 <Link to={`/alert-events/${r.id}`}>
                   {String(v || r.event_name)
                     .split(" / ")
                     .map((t, i) => <div key={i}>{t}</div>)}
                 </Link>
                 {r.detection_detail ? (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis={{ tooltip: r.detection_detail }}>
-                    {r.detection_detail.split("\n")[0]}
-                  </Typography.Text>
+                  <CellText secondary tooltip={r.detection_detail}>{r.detection_detail.split("\n")[0]}</CellText>
                 ) : null}
-              </Space>
+              </>
             )
           },
           {
@@ -142,21 +143,23 @@ export function AlertEventsPage() {
             dataIndex: "actor_principal",
             width: 230,
             render: (v, r) => (
-              <Space direction="vertical" size={0}>
-                <Tooltip title={r.user_arn}><Typography.Text>{v || "-"}</Typography.Text></Tooltip>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{ACTOR_CLASS_LABELS[r.actor_class] || r.actor_class || "-"}</Typography.Text>
-              </Space>
+              <>
+                <Tooltip title={r.user_arn}>
+                  <div style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v || "-"}</div>
+                </Tooltip>
+                <CellText secondary>{ACTOR_CLASS_LABELS[r.actor_class] || r.actor_class || "-"}</CellText>
+              </>
             )
           },
           {
             title: "账号 / 区域",
             key: "account",
-            width: 200,
+            width: 230,
             render: (_, r) => (
-              <Space direction="vertical" size={0}>
-                <Typography.Text>{r.account_name || r.account_id}</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>{r.account_id} · {r.region_code || "-"}</Typography.Text>
-              </Space>
+              <>
+                <CellText>{r.account_name || r.account_id}</CellText>
+                <CellText secondary>{`${r.account_id} · ${r.region_code || "-"}`}</CellText>
+              </>
             )
           },
           {
@@ -164,15 +167,15 @@ export function AlertEventsPage() {
             key: "action",
             width: 260,
             render: (_, r) => (
-              <Space direction="vertical" size={0}>
-                <Typography.Text>{r.event_name}</Typography.Text>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }} ellipsis={{ tooltip: r.resource_id }}>
+              <>
+                <CellText>{r.event_name}</CellText>
+                <CellText secondary>
                   {r.resource_id ? `${r.resource_type ? `${r.resource_type}: ` : ""}${r.resource_id}` : r.event_source}
-                </Typography.Text>
-              </Space>
+                </CellText>
+              </>
             )
           },
-          { title: "来源 IP", dataIndex: "source_ip", width: 140 },
+          { title: "来源 IP", dataIndex: "source_ip", width: 190, render: (v) => <CellText>{v || "-"}</CellText> },
           {
             title: "通知",
             dataIndex: "alert_status",
